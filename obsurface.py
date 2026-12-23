@@ -5,7 +5,7 @@ import math
 WIDTH = 800
 HEIGHT = 600
 
-CAMERA_HEIGHT = 5
+CAMERA_HEIGHT = 2
 NEAR_PLANE = 0.1  # geometry closer than this (camera space z) gets cut off
 
 ROTATION_SPEED = 0.03
