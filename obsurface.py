@@ -9,8 +9,19 @@ class Movable:
 
     def update_position(self):
         position = self.position
-        new_position = (position[0] + self.velocity[0],position[1] + self.velocity[1], position[2] + self.velocity[2])
-        self.position= new_position
+        new_position = (
+            position[0] + self.velocity[0],
+            position[1] + self.velocity[1],
+            position[2] + self.velocity[2],
+        )
+        self.position = new_position
+
+    def apply_gravity(self):
+        if self.grav_bool:
+            velocity = self.velocity
+            y_comp = velocity[1]-vars.GRAVITY_ACCEL
+            self.velocity = (velocity[0], y_comp, self.velocity[2])
+
 
 class Polyhedron(Movable):
     def __init__(self, vertices, faces, position):
@@ -211,29 +222,29 @@ class Camera(Movable):
         self.velocity = (0, 0, 0)
 
     def update_velocity(self):
-        #turn yaw to radians to use w trig functions
+        # turn yaw to radians to use w trig functions
         yaw = math.radians(self.yaw)
 
-        #normalize keys pressed to <=2 walking directions
+        # normalize keys pressed to <=2 walking directions
         forward = self.walking_w - self.walking_s
         right = self.walking_d - self.walking_a
 
-        #use yaw to determine what forward and right are within the world
+        # use yaw to determine what forward and right are within the world
         forward_direction = (-math.sin(yaw), math.cos(yaw))
         right_direction = (math.cos(yaw), math.sin(yaw))
 
-        #multiply directions by keys pressed vars to set them to -1 0 or 1
+        # multiply directions by keys pressed vars to set them to -1 0 or 1
         x_component = forward_direction[0] * forward + right_direction[0] * right
         z_component = forward_direction[1] * forward + right_direction[1] * right
 
-        #get magnitude of vector for normalization
+        # get magnitude of vector for normalization
         magnitude = (x_component**2 + z_component**2) ** (1 / 2)
-        #normalize vector to prevent speed > 1 i.e. speed > move_speed
+        # normalize vector to prevent speed > 1 i.e. speed > move_speed
         if magnitude > 0:
             x_component /= magnitude
             z_component /= magnitude
 
-        #actually set self velocity
+        # actually set self velocity
         self.velocity = (
             x_component * vars.MOVE_SPEED,
             self.velocity[1],
@@ -285,6 +296,8 @@ def main():
     # the thing that compiles changes since last physics update?
     accumulator = 0.0
 
+    jump_requested =False
+
     # Main game loop
     running = True
     while running:
@@ -296,6 +309,10 @@ def main():
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
+                #jump for gravity test
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_SPACE:
+                        jump_requested=True
 
             # PHYSICS/DELTATIME LOOP
             while accumulator >= fixed_deltatime:
@@ -319,9 +336,21 @@ def main():
                 camera.walking_a = keyinput[pygame.K_a]
                 camera.walking_d = keyinput[pygame.K_d]
 
+                if jump_requested:
+                    camera.velocity=(camera.velocity[0],0.2,camera.velocity[2])
+                    jump_requested = False
+               
                 camera.update_velocity()
                 camera.update_position()
+
+                if camera.position[1] > vars.CAMERA_HEIGHT:
+                    camera.apply_gravity()
+                if camera.position[1] < vars.CAMERA_HEIGHT:
+                    camera.velocity = (camera.velocity[0],0,camera.velocity[2])
+                    position = camera.position
+                    camera.position =(position[0],vars.CAMERA_HEIGHT, position[2])
                 
+
                 # camera position reset
                 if keyinput[vars.RESET_KEY]:
                     camera.reset_position()
@@ -337,7 +366,7 @@ def main():
 
             # define the text being displayed
             text_surface = FONT.render(
-                f"({round(camera.position[0])},{round(camera.position[1])},{round(camera.position[2])}) | walking: w:{camera.walking_w},s:{camera.walking_s}, a:{camera.walking_a}, d:{camera.walking_d},",
+                f"({round(camera.position[0])},{round(camera.position[1])},{round(camera.position[2])})",
                 True,
                 (255, 255, 255),
             )
