@@ -2,22 +2,15 @@ import pygame, math, vars
 
 
 class Movable:
-    def __init__(self, position):
+    def __init__(self, position, affected_by_gravity):
+        self.grav_bool = affected_by_gravity
         self.position = position
         self.velocity = (0, 0, 0)
 
-    def move_x(self, mag):
-        px, py, pz = self.position
-        self.position = (px + mag * vars.MOVE_SPEED, py, pz)
-
-    def move_y(self, mag):
-        px, py, pz = self.position
-        self.position = (px, py + mag * vars.MOVE_SPEED, pz)
-
-    def move_z(self, mag):
-        px, py, pz = self.position
-        self.position = (px, py, pz + mag * vars.MOVE_SPEED)
-
+    def update_position(self):
+        position = self.position
+        new_position = (position[0] + self.velocity[0],position[1] + self.velocity[1], position[2] + self.velocity[2])
+        self.position= new_position
 
 class Polyhedron(Movable):
     def __init__(self, vertices, faces, position):
@@ -77,25 +70,10 @@ class Polyhedron(Movable):
 
         self.vertices = rotated_vertices
 
-    def move_y(self, sign):
-        # sign, either 1 or -1
-        px, py, pz = self.position
-        self.position = (px, py + sign * vars.MOVE_SPEED, pz)
-
-    def move_x(self, sign):
-        # sign, either 1 or -1
-        px, py, pz = self.position
-        self.position = (px + sign * vars.MOVE_SPEED, py, pz)
-
-    def move_z(self, sign):
-        # sign, either 1 or -1
-        px, py, pz = self.position
-        self.position = (px, py, pz + sign * vars.MOVE_SPEED)
-
 
 class Camera(Movable):
     def __init__(self, width, height, focal_length):
-        super().__init__((0, vars.CAMERA_HEIGHT, 0))
+        super().__init__((0, vars.CAMERA_HEIGHT, 0), True)
 
         self.width = width
         self.height = height
@@ -104,6 +82,11 @@ class Camera(Movable):
         self.yaw = 0
         self.pitch = 0
         self.roll = 0
+
+        self.walking_w = False
+        self.walking_s = False
+        self.walking_a = False
+        self.walking_d = False
 
     def project_point(self, point):
         # point is in camera space and must already be clipped (z >= NEAR_PLANE)
@@ -180,6 +163,7 @@ class Camera(Movable):
         )
 
     def clip_polygon(self, vertices):
+        # TODO: understand
         clipped = []
 
         for i in range(len(vertices)):
@@ -198,6 +182,7 @@ class Camera(Movable):
         return clipped
 
     def clip_line(self, start, end):
+        # TODO: also understand better
         start_inside = start[2] >= vars.NEAR_PLANE
         end_inside = end[2] >= vars.NEAR_PLANE
 
@@ -223,6 +208,37 @@ class Camera(Movable):
 
     def reset_position(self):
         self.position = (0, vars.CAMERA_HEIGHT, 0)
+        self.velocity = (0, 0, 0)
+
+    def update_velocity(self):
+        #turn yaw to radians to use w trig functions
+        yaw = math.radians(self.yaw)
+
+        #normalize keys pressed to <=2 walking directions
+        forward = self.walking_w - self.walking_s
+        right = self.walking_d - self.walking_a
+
+        #use yaw to determine what forward and right are within the world
+        forward_direction = (-math.sin(yaw), math.cos(yaw))
+        right_direction = (math.cos(yaw), math.sin(yaw))
+
+        #multiply directions by keys pressed vars to set them to -1 0 or 1
+        x_component = forward_direction[0] * forward + right_direction[0] * right
+        z_component = forward_direction[1] * forward + right_direction[1] * right
+
+        #get magnitude of vector for normalization
+        magnitude = (x_component**2 + z_component**2) ** (1 / 2)
+        #normalize vector to prevent speed > 1 i.e. speed > move_speed
+        if magnitude > 0:
+            x_component /= magnitude
+            z_component /= magnitude
+
+        #actually set self velocity
+        self.velocity = (
+            x_component * vars.MOVE_SPEED,
+            self.velocity[1],
+            z_component * vars.MOVE_SPEED,
+        )
 
 
 class Floor:
@@ -259,7 +275,7 @@ def main():
     focal_length = 1000  # this won't be constant
     camera = Camera(vars.WIDTH, vars.HEIGHT, focal_length)
 
-    # make a list of all shapes to render all in list
+    # make a list of all shapes to render
     # shapes = []
 
     # define game clock/tick
@@ -297,35 +313,20 @@ def main():
                     camera.pitch += vars.ROTATION_SPEED
 
                 # Camera translation
-                if (
-                    keyinput[pygame.K_w]
-                    or keyinput[pygame.K_s]
-                    or keyinput[pygame.K_a]
-                    or keyinput[pygame.K_d]
-                ):
-                    yaw = math.radians(camera.yaw)
-                    x_component = 0
-                    z_component = 0
-                    # forward is (-sin, cos), right is (cos, sin) in (x, z)
-                    if keyinput[pygame.K_w]:
-                        x_component += -math.sin(yaw)
-                        z_component += math.cos(yaw)
-                    if keyinput[pygame.K_s]:
-                        x_component -= -math.sin(yaw)
-                        z_component -= math.cos(yaw)
-                    if keyinput[pygame.K_d]:
-                        x_component += math.cos(yaw)
-                        z_component += math.sin(yaw)
-                    if keyinput[pygame.K_a]:
-                        x_component -= math.cos(yaw)
-                        z_component -= math.sin(yaw)
-                    camera.move_z(z_component)
-                    camera.move_x(x_component)
+                # velocity based walking x/z movement logic
+                camera.walking_w = keyinput[pygame.K_w]
+                camera.walking_s = keyinput[pygame.K_s]
+                camera.walking_a = keyinput[pygame.K_a]
+                camera.walking_d = keyinput[pygame.K_d]
 
-                   
+                camera.update_velocity()
+                camera.update_position()
+                
+                # camera position reset
                 if keyinput[vars.RESET_KEY]:
                     camera.reset_position()
 
+                # TODO: understand accumulator better
                 accumulator -= fixed_deltatime
             # END OF PHYSICS/DeltaTime LOOP
 
@@ -334,10 +335,9 @@ def main():
 
             floor.render(camera, screen)
 
-
             # define the text being displayed
             text_surface = FONT.render(
-                f"camera: ({round(camera.position[0])},{round(camera.position[1])},{round(camera.position[2])}) pry: {round(camera.pitch)},{round(camera.roll)},{round(camera.yaw)}",
+                f"({round(camera.position[0])},{round(camera.position[1])},{round(camera.position[2])}) | walking: w:{camera.walking_w},s:{camera.walking_s}, a:{camera.walking_a}, d:{camera.walking_d},",
                 True,
                 (255, 255, 255),
             )

@@ -1,7 +1,7 @@
 import pygame
 
 #camera width/height?
-#TODO: understand
+#TODO: understand why this is the same for window and camera plane..?
 WIDTH = 800
 HEIGHT = 600
 
