@@ -3,11 +3,10 @@ import math
 import vars
 
 
-
-
 class Movable:
     def __init__(self, position):
         self.position = position
+        self.velocity = (0, 0, 0)
 
     def move_x(self, mag):
         px, py, pz = self.position
@@ -216,9 +215,7 @@ class Camera(Movable):
 
     def draw_line(self, screen, color, start, end):
         # start and end are in world space
-        clipped = self.clip_line(
-            self.world_to_camera(start), self.world_to_camera(end)
-        )
+        clipped = self.clip_line(self.world_to_camera(start), self.world_to_camera(end))
 
         if clipped is not None:
             a, b = clipped
@@ -227,7 +224,8 @@ class Camera(Movable):
             )
 
     def reset_position(self):
-        self.position = (0,vars.CAMERA_HEIGHT,0)
+        self.position = (0, vars.CAMERA_HEIGHT, 0)
+
 
 class Floor:
     def __init__(self):
@@ -250,47 +248,16 @@ def main():
     pygame.init()
     FONT = pygame.font.Font(None, 36)
 
-    screen = pygame.display.set_mode((vars.WIDTH,vars.HEIGHT))
+    screen = pygame.display.set_mode((vars.WIDTH, vars.HEIGHT))
     pygame.display.set_caption("obsurface")
-
-    # Create cube geometry
-    cube_vertices = [
-        (-1, -1, -1),
-        (1, -1, -1),
-        (1, 1, -1),
-        (-1, 1, -1),
-        (-1, -1, 1),
-        (1, -1, 1),
-        (1, 1, 1),
-        (-1, 1, 1),
-    ]
-    cube_faces = [
-        [0, 1, 2, 3],
-        [4, 5, 6, 7],
-        [0, 1, 5, 4],
-        [2, 3, 7, 6],
-        [0, 3, 7, 4],
-        [1, 2, 6, 5],
-    ]
-
-    # Create tetrahedron geometry
-    tet_vertices = [(1, 1, 1), (-1, -1, 1), (-1, 1, -1), (1, -1, -1)]
-    tet_faces = [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]]
-
-    # Create our objects
 
     floor = Floor()
 
-    cube = Polyhedron(cube_vertices, cube_faces, (0, 0, 10))
-
-    tet_x, tet_y, tet_z = 3, -1, 30
-    tetra = Polyhedron(tet_vertices, tet_faces, (tet_x, tet_y, tet_z))
-
     focal_length = 1000  # this won't be constant
-    camera = Camera(vars.WIDTH,vars.HEIGHT, focal_length)
+    camera = Camera(vars.WIDTH, vars.HEIGHT, focal_length)
 
     # make a list of all shapes to render all in list
-    shapes = [cube, tetra]
+    # shapes = []
 
     # Main game loop
     running = True
@@ -346,17 +313,9 @@ def main():
                 camera.move_z(z_component)
                 camera.move_x(x_component)
 
-                #debug:
+                # debug:
                 # print(f"({round(z_component, 2)},{round(x_component, 2)})")
 
-            if keyinput[pygame.K_UP]:
-                tetra.rotate_pitch(+vars.ROTATION_SPEED)
-            if keyinput[pygame.K_DOWN]:
-                tetra.rotate_pitch(-vars.ROTATION_SPEED)
-            if keyinput[pygame.K_z]:
-                tetra.rotate_roll(vars.ROTATION_SPEED)
-            if keyinput[pygame.K_x]:
-                tetra.rotate_roll(-vars.ROTATION_SPEED)
 
             if keyinput[vars.RESET_KEY]:
                 camera.reset_position()
@@ -373,15 +332,11 @@ def main():
         # text in back layer
         screen.blit(text_surface, (20, 20))
 
-        cube.rotate_yaw(-0.05)
 
-        for shape in shapes:
-            camera.render(shape, screen)
+        # the block below is used to render polygons defined in main
+        # for shape in shapes:
+        #     camera.render(shape, screen)
 
-        # debug every frame
-        # print(f"yaw: {camera.yaw}")
-        # the betteer way is to modify the text in the text surface
-        # debug every frame
 
         pygame.display.update()
 

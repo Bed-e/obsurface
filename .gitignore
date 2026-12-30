@@ -226,3 +226,6 @@ __marimo__/
 .venv/
 .venv/
 __pycache__/
+
+#notes
+notes.txt
