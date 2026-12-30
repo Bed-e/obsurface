@@ -1,6 +1,4 @@
-import pygame
-import math
-import vars
+import pygame, math, vars
 
 
 class Movable:
@@ -245,19 +243,29 @@ class Floor:
 
 
 def main():
+    # pygame needs this to run and access any pygame. vars
     pygame.init()
+
     FONT = pygame.font.Font(None, 36)
 
+
+    # define the game window + title
     screen = pygame.display.set_mode((vars.WIDTH, vars.HEIGHT))
     pygame.display.set_caption("obsurface")
 
+    # instatiate floor
     floor = Floor()
 
+    # instatiate camera
     focal_length = 1000  # this won't be constant
     camera = Camera(vars.WIDTH, vars.HEIGHT, focal_length)
 
     # make a list of all shapes to render all in list
     # shapes = []
+
+    #define game clock/tick
+    clock = pygame.time.Clock()
+    
 
     # Main game loop
     running = True
@@ -316,7 +324,6 @@ def main():
                 # debug:
                 # print(f"({round(z_component, 2)},{round(x_component, 2)})")
 
-
             if keyinput[vars.RESET_KEY]:
                 camera.reset_position()
 
@@ -332,13 +339,12 @@ def main():
         # text in back layer
         screen.blit(text_surface, (20, 20))
 
-
         # the block below is used to render polygons defined in main
         # for shape in shapes:
         #     camera.render(shape, screen)
 
-
         pygame.display.update()
+        clock.tick(vars.FRAMES_PS)
 
     pygame.quit()
 
