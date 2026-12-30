@@ -1,18 +1,8 @@
 import pygame
 import math
+import vars
 
 
-WIDTH = 800
-HEIGHT = 600
-
-CAMERA_HEIGHT = 2
-NEAR_PLANE = 0.1  # geometry closer than this (camera space z) gets cut off
-
-ROTATION_SPEED = 0.03
-MOVE_SPEED = 0.01
-
-FLOOR_SIZE = 100  # how far into the distance the floor lines stretch
-FLOOR_DENSITY = 2  # how large the gaps are between floor lines
 
 
 class Movable:
@@ -21,15 +11,15 @@ class Movable:
 
     def move_x(self, mag):
         px, py, pz = self.position
-        self.position = (px + mag * MOVE_SPEED, py, pz)
+        self.position = (px + mag * vars.MOVE_SPEED, py, pz)
 
     def move_y(self, mag):
         px, py, pz = self.position
-        self.position = (px, py + mag * MOVE_SPEED, pz)
+        self.position = (px, py + mag * vars.MOVE_SPEED, pz)
 
     def move_z(self, mag):
         px, py, pz = self.position
-        self.position = (px, py, pz + mag * MOVE_SPEED)
+        self.position = (px, py, pz + mag * vars.MOVE_SPEED)
 
 
 class Polyhedron(Movable):
@@ -93,22 +83,22 @@ class Polyhedron(Movable):
     def move_y(self, sign):
         # sign, either 1 or -1
         px, py, pz = self.position
-        self.position = (px, py + sign * MOVE_SPEED, pz)
+        self.position = (px, py + sign * vars.MOVE_SPEED, pz)
 
     def move_x(self, sign):
         # sign, either 1 or -1
         px, py, pz = self.position
-        self.position = (px + sign * MOVE_SPEED, py, pz)
+        self.position = (px + sign * vars.MOVE_SPEED, py, pz)
 
     def move_z(self, sign):
         # sign, either 1 or -1
         px, py, pz = self.position
-        self.position = (px, py, pz + sign * MOVE_SPEED)
+        self.position = (px, py, pz + sign * vars.MOVE_SPEED)
 
 
 class Camera(Movable):
     def __init__(self, width, height, focal_length):
-        super().__init__((0, CAMERA_HEIGHT, 0))
+        super().__init__((0, vars.CAMERA_HEIGHT, 0))
 
         self.width = width
         self.height = height
@@ -184,12 +174,12 @@ class Camera(Movable):
     def intersect_near_plane(self, a, b):
         # Point where the segment a-b crosses z = NEAR_PLANE.
         # Only call this when a and b are on opposite sides of the plane.
-        t = (NEAR_PLANE - a[2]) / (b[2] - a[2])
+        t = (vars.NEAR_PLANE - a[2]) / (b[2] - a[2])
 
         return (
             a[0] + t * (b[0] - a[0]),
             a[1] + t * (b[1] - a[1]),
-            NEAR_PLANE,
+            vars.NEAR_PLANE,
         )
 
     def clip_polygon(self, vertices):
@@ -199,8 +189,8 @@ class Camera(Movable):
             current = vertices[i]
             previous = vertices[i - 1]
 
-            current_inside = current[2] >= NEAR_PLANE
-            previous_inside = previous[2] >= NEAR_PLANE
+            current_inside = current[2] >= vars.NEAR_PLANE
+            previous_inside = previous[2] >= vars.NEAR_PLANE
 
             if current_inside != previous_inside:
                 clipped.append(self.intersect_near_plane(previous, current))
@@ -211,8 +201,8 @@ class Camera(Movable):
         return clipped
 
     def clip_line(self, start, end):
-        start_inside = start[2] >= NEAR_PLANE
-        end_inside = end[2] >= NEAR_PLANE
+        start_inside = start[2] >= vars.NEAR_PLANE
+        end_inside = end[2] >= vars.NEAR_PLANE
 
         if not start_inside and not end_inside:
             return None
@@ -236,11 +226,13 @@ class Camera(Movable):
                 screen, color, self.project_point(a), self.project_point(b), 1
             )
 
+    def reset_position(self):
+        self.position = (0,vars.CAMERA_HEIGHT,0)
 
 class Floor:
     def __init__(self):
-        self.size = FLOOR_SIZE
-        self.density = FLOOR_DENSITY
+        self.size = vars.FLOOR_SIZE
+        self.density = vars.FLOOR_DENSITY
 
     def render(self, camera, screen):
         color = (100, 100, 100)
@@ -258,7 +250,7 @@ def main():
     pygame.init()
     FONT = pygame.font.Font(None, 36)
 
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    screen = pygame.display.set_mode((vars.WIDTH,vars.HEIGHT))
     pygame.display.set_caption("obsurface")
 
     # Create cube geometry
@@ -295,7 +287,7 @@ def main():
     tetra = Polyhedron(tet_vertices, tet_faces, (tet_x, tet_y, tet_z))
 
     focal_length = 1000  # this won't be constant
-    camera = Camera(WIDTH, HEIGHT, focal_length)
+    camera = Camera(vars.WIDTH,vars.HEIGHT, focal_length)
 
     # make a list of all shapes to render all in list
     shapes = [cube, tetra]
@@ -317,16 +309,16 @@ def main():
 
             # Camera rotation
             if keyinput[pygame.K_RIGHT]:
-                camera.yaw -= ROTATION_SPEED
+                camera.yaw -= vars.ROTATION_SPEED
 
             if keyinput[pygame.K_LEFT]:
-                camera.yaw += ROTATION_SPEED
+                camera.yaw += vars.ROTATION_SPEED
 
             if keyinput[pygame.K_UP]:
-                camera.pitch -= ROTATION_SPEED
+                camera.pitch -= vars.ROTATION_SPEED
 
             if keyinput[pygame.K_DOWN]:
-                camera.pitch += ROTATION_SPEED
+                camera.pitch += vars.ROTATION_SPEED
 
             # Camera translation
             if (
@@ -353,16 +345,21 @@ def main():
                     z_component -= math.sin(yaw)
                 camera.move_z(z_component)
                 camera.move_x(x_component)
-                print(f"({round(z_component, 2)},{round(x_component, 2)})")
+
+                #debug:
+                # print(f"({round(z_component, 2)},{round(x_component, 2)})")
 
             if keyinput[pygame.K_UP]:
-                tetra.rotate_pitch(+ROTATION_SPEED)
+                tetra.rotate_pitch(+vars.ROTATION_SPEED)
             if keyinput[pygame.K_DOWN]:
-                tetra.rotate_pitch(-ROTATION_SPEED)
+                tetra.rotate_pitch(-vars.ROTATION_SPEED)
             if keyinput[pygame.K_z]:
-                tetra.rotate_roll(ROTATION_SPEED)
+                tetra.rotate_roll(vars.ROTATION_SPEED)
             if keyinput[pygame.K_x]:
-                tetra.rotate_roll(-ROTATION_SPEED)
+                tetra.rotate_roll(-vars.ROTATION_SPEED)
+
+            if keyinput[vars.RESET_KEY]:
+                camera.reset_position()
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
