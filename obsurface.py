@@ -248,7 +248,6 @@ def main():
 
     FONT = pygame.font.Font(None, 36)
 
-
     # define the game window + title
     screen = pygame.display.set_mode((vars.WIDTH, vars.HEIGHT))
     pygame.display.set_caption("obsurface")
@@ -263,88 +262,94 @@ def main():
     # make a list of all shapes to render all in list
     # shapes = []
 
-    #define game clock/tick
+    # define game clock/tick
     clock = pygame.time.Clock()
-    
+    # the amount of time between physics changes
+    fixed_deltatime = vars.FIXED_DT
+    # the thing that compiles changes since last physics update?
+    accumulator = 0.0
 
     # Main game loop
     running = True
     while running:
-        # define the text being displayed
-        text_surface = FONT.render(
-            f"{1}camera: ({round(camera.position[0])},{round(camera.position[1])},{round(camera.position[2])}) prw: {round(camera.pitch)},{round(camera.roll)},{round(camera.yaw)}",
-            True,
-            (255, 255, 255),
-        )
-
         keyinput = pygame.key.get_pressed()
         if keyinput is not None:
             if keyinput[pygame.K_ESCAPE]:
                 break
 
-            # Camera rotation
-            if keyinput[pygame.K_RIGHT]:
-                camera.yaw -= vars.ROTATION_SPEED
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
 
-            if keyinput[pygame.K_LEFT]:
-                camera.yaw += vars.ROTATION_SPEED
+            # PHYSICS/DELTATIME LOOP
+            while accumulator >= fixed_deltatime:
+                # Camera rotation
+                if keyinput[pygame.K_RIGHT]:
+                    camera.yaw -= vars.ROTATION_SPEED
 
-            if keyinput[pygame.K_UP]:
-                camera.pitch -= vars.ROTATION_SPEED
+                if keyinput[pygame.K_LEFT]:
+                    camera.yaw += vars.ROTATION_SPEED
 
-            if keyinput[pygame.K_DOWN]:
-                camera.pitch += vars.ROTATION_SPEED
+                if keyinput[pygame.K_UP]:
+                    camera.pitch -= vars.ROTATION_SPEED
 
-            # Camera translation
-            if (
-                keyinput[pygame.K_w]
-                or keyinput[pygame.K_s]
-                or keyinput[pygame.K_a]
-                or keyinput[pygame.K_d]
-            ):
-                yaw = math.radians(camera.yaw)
-                x_component = 0
-                z_component = 0
-                # forward is (-sin, cos), right is (cos, sin) in (x, z)
-                if keyinput[pygame.K_w]:
-                    x_component += -math.sin(yaw)
-                    z_component += math.cos(yaw)
-                if keyinput[pygame.K_s]:
-                    x_component -= -math.sin(yaw)
-                    z_component -= math.cos(yaw)
-                if keyinput[pygame.K_d]:
-                    x_component += math.cos(yaw)
-                    z_component += math.sin(yaw)
-                if keyinput[pygame.K_a]:
-                    x_component -= math.cos(yaw)
-                    z_component -= math.sin(yaw)
-                camera.move_z(z_component)
-                camera.move_x(x_component)
+                if keyinput[pygame.K_DOWN]:
+                    camera.pitch += vars.ROTATION_SPEED
 
-                # debug:
-                # print(f"({round(z_component, 2)},{round(x_component, 2)})")
+                # Camera translation
+                if (
+                    keyinput[pygame.K_w]
+                    or keyinput[pygame.K_s]
+                    or keyinput[pygame.K_a]
+                    or keyinput[pygame.K_d]
+                ):
+                    yaw = math.radians(camera.yaw)
+                    x_component = 0
+                    z_component = 0
+                    # forward is (-sin, cos), right is (cos, sin) in (x, z)
+                    if keyinput[pygame.K_w]:
+                        x_component += -math.sin(yaw)
+                        z_component += math.cos(yaw)
+                    if keyinput[pygame.K_s]:
+                        x_component -= -math.sin(yaw)
+                        z_component -= math.cos(yaw)
+                    if keyinput[pygame.K_d]:
+                        x_component += math.cos(yaw)
+                        z_component += math.sin(yaw)
+                    if keyinput[pygame.K_a]:
+                        x_component -= math.cos(yaw)
+                        z_component -= math.sin(yaw)
+                    camera.move_z(z_component)
+                    camera.move_x(x_component)
 
-            if keyinput[vars.RESET_KEY]:
-                camera.reset_position()
+                   
+                if keyinput[vars.RESET_KEY]:
+                    camera.reset_position()
 
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
+                accumulator -= fixed_deltatime
+            # END OF PHYSICS/DeltaTime LOOP
 
-        # black background
-        screen.fill((0, 0, 0))
+            # black background
+            screen.fill((0, 0, 0))
 
-        floor.render(camera, screen)
+            floor.render(camera, screen)
 
-        # text in back layer
-        screen.blit(text_surface, (20, 20))
 
-        # the block below is used to render polygons defined in main
-        # for shape in shapes:
-        #     camera.render(shape, screen)
+            # define the text being displayed
+            text_surface = FONT.render(
+                f"camera: ({round(camera.position[0])},{round(camera.position[1])},{round(camera.position[2])}) pry: {round(camera.pitch)},{round(camera.roll)},{round(camera.yaw)}",
+                True,
+                (255, 255, 255),
+            )
+            # text in back layer
+            screen.blit(text_surface, (20, 20))
+
+            # the block below is used to render polygons defined in main
+            # for shape in shapes:
+            #     camera.render(shape, screen)
 
         pygame.display.update()
-        clock.tick(vars.FRAMES_PS)
+        accumulator += clock.tick(vars.FRAMES_PS)
 
     pygame.quit()
 
