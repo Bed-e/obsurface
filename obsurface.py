@@ -19,7 +19,7 @@ class Movable:
     def apply_gravity(self):
         if self.grav_bool:
             velocity = self.velocity
-            y_comp = velocity[1]-vars.GRAVITY_ACCEL
+            y_comp = velocity[1] - vars.GRAVITY_ACCEL
             self.velocity = (velocity[0], y_comp, self.velocity[2])
 
 
@@ -244,11 +244,16 @@ class Camera(Movable):
             x_component /= magnitude
             z_component /= magnitude
 
-        # actually set self velocity
+        # apply changes to self velocity
+        f =  vars.GROUND_FRICITON
+        desired_x_velocity = x_component * vars.MOVE_SPEED
+        desired_z_velocity = z_component * vars.MOVE_SPEED
+        vx, vy, vz = self.velocity
+
         self.velocity = (
-            x_component * vars.MOVE_SPEED,
-            self.velocity[1],
-            z_component * vars.MOVE_SPEED,
+            vx + (desired_x_velocity - vx) * f,
+            vy,
+            vz + (desired_z_velocity - vz) * f
         )
 
 
@@ -296,7 +301,7 @@ def main():
     # the thing that compiles changes since last physics update?
     accumulator = 0.0
 
-    jump_requested =False
+    jump_requested = False
 
     # Main game loop
     running = True
@@ -309,25 +314,28 @@ def main():
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
-                #jump for gravity test
+
+                # jump for gravity test
                 if event.type == pygame.KEYDOWN:
+                    # put things that should only happen one time when a key is pressed
+                    # i.e. not every tick while key is held e.g. jumping, shooting semi auto
                     if event.key == pygame.K_SPACE:
-                        jump_requested=True
+                        jump_requested = True
 
             # PHYSICS/DELTATIME LOOP
             while accumulator >= fixed_deltatime:
                 # Camera rotation
                 if keyinput[pygame.K_RIGHT]:
-                    camera.yaw -= vars.ROTATION_SPEED
+                    camera.yaw -= vars.CAMERA_YAW_SPEED
 
                 if keyinput[pygame.K_LEFT]:
-                    camera.yaw += vars.ROTATION_SPEED
+                    camera.yaw += vars.CAMERA_YAW_SPEED
 
                 if keyinput[pygame.K_UP]:
-                    camera.pitch -= vars.ROTATION_SPEED
+                    camera.pitch -= vars.CAMERA_PITCH_SPEED
 
                 if keyinput[pygame.K_DOWN]:
-                    camera.pitch += vars.ROTATION_SPEED
+                    camera.pitch += vars.CAMERA_PITCH_SPEED
 
                 # Camera translation
                 # velocity based walking x/z movement logic
@@ -337,19 +345,18 @@ def main():
                 camera.walking_d = keyinput[pygame.K_d]
 
                 if jump_requested:
-                    camera.velocity=(camera.velocity[0],0.2,camera.velocity[2])
+                    camera.velocity = (camera.velocity[0], 0.2, camera.velocity[2])
                     jump_requested = False
-               
+
                 camera.update_velocity()
                 camera.update_position()
 
                 if camera.position[1] > vars.CAMERA_HEIGHT:
                     camera.apply_gravity()
                 if camera.position[1] < vars.CAMERA_HEIGHT:
-                    camera.velocity = (camera.velocity[0],0,camera.velocity[2])
+                    camera.velocity = (camera.velocity[0], 0, camera.velocity[2])
                     position = camera.position
-                    camera.position =(position[0],vars.CAMERA_HEIGHT, position[2])
-                
+                    camera.position = (position[0], vars.CAMERA_HEIGHT, position[2])
 
                 # camera position reset
                 if keyinput[vars.RESET_KEY]:
