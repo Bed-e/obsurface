@@ -10,7 +10,7 @@ NEAR_PLANE = 0.1  # geometry closer than this (camera space z) gets cut off
 
 #how fast the camera rotates in different directions
 CAMERA_YAW_SPEED = 1
-CAMERA_PITCH_SPEED = 0.7
+CAMERA_PITCH_SPEED = 0.5
 #camera doesn't currently roll
 #CAMERA_ROLL_SPEED = #
 
@@ -33,15 +33,22 @@ FRAMES_PS=60
 FIXED_DT=1000/60
 
 #how much gravity adds to subtracts from vertical velocity each tick
-GRAVITY_ACCEL = 0.01
+GRAVITY_ACCEL = 0.013
 
 #how much velocity is dampened by the ground after walking ceases
 GROUND_FRICITON = 0.183
 
-AIR_FRICTION = None #TODO: pick a value
+AIR_FRICTION = 0.02
 
 # the amount of normal walking speed the user is able to apply to themself while they are in the air
 # i.e. player can control their movement in the air, but it is only partially controlled
-AIR_CTRL_RATIO= 0.2 
+AIR_CTRL_RATIO= 0.2
 # e.g. acr = 1 -> same x,z control in air as ground, 
 #      acr = 0 -> player has no affect on x,z motion in air with wasd
+
+
+XHAIR_SIZE = 20
+
+XHAIR_COLOR = (0,255,255)
+
+XHAIR_THICKNESS = 1

@@ -245,7 +245,13 @@ class Camera(Movable):
             z_component /= magnitude
 
         # apply changes to self velocity
-        f =  vars.GROUND_FRICITON
+        if self.position[1] <= vars.CAMERA_HEIGHT:
+            f = vars.GROUND_FRICITON
+        elif magnitude > 0:  # airborne and steering
+            f = vars.GROUND_FRICITON * vars.AIR_CTRL_RATIO
+        else:                # airborne, coasting
+            f = vars.AIR_FRICTION
+
         desired_x_velocity = x_component * vars.MOVE_SPEED
         desired_z_velocity = z_component * vars.MOVE_SPEED
         vx, vy, vz = self.velocity
@@ -383,6 +389,23 @@ def main():
             # the block below is used to render polygons defined in main
             # for shape in shapes:
             #     camera.render(shape, screen)
+
+            #draw crosshair:
+
+            cx, cy = vars.WIDTH/2, vars.HEIGHT/2
+            half = vars.XHAIR_SIZE/2
+
+            pygame.draw.line(screen, 
+                            vars.XHAIR_COLOR, 
+                            (cx - half, cy), 
+                            (cx + half, cy), 
+                            vars.XHAIR_THICKNESS)
+            pygame.draw.line(screen, 
+                             vars.XHAIR_COLOR, 
+                             (cx, cy - half), 
+                             (cx, cy + half), 
+                             vars.XHAIR_THICKNESS)
+                        
 
         pygame.display.update()
         accumulator += clock.tick(vars.FRAMES_PS)
