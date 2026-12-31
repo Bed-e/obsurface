@@ -19,7 +19,7 @@ class Movable:
     def apply_gravity(self):
         if self.grav_bool:
             velocity = self.velocity
-            y_comp = velocity[1]-vars.GRAVITY_ACCEL
+            y_comp = velocity[1] - vars.GRAVITY_ACCEL
             self.velocity = (velocity[0], y_comp, self.velocity[2])
 
 
@@ -83,12 +83,13 @@ class Polyhedron(Movable):
 
 
 class Camera(Movable):
-    def __init__(self, width, height, focal_length):
+    def __init__(self, width, height):
         super().__init__((0, vars.CAMERA_HEIGHT, 0), True)
 
         self.width = width
         self.height = height
-        self.focal_length = focal_length
+
+        self.focal_length = vars.DEFAULT_FOCAL_LENGTH
 
         self.yaw = 0
         self.pitch = 0
@@ -98,6 +99,8 @@ class Camera(Movable):
         self.walking_s = False
         self.walking_a = False
         self.walking_d = False
+
+        self.gliding = False
 
     def project_point(self, point):
         # point is in camera space and must already be clipped (z >= NEAR_PLANE)
@@ -220,6 +223,9 @@ class Camera(Movable):
     def reset_position(self):
         self.position = (0, vars.CAMERA_HEIGHT, 0)
         self.velocity = (0, 0, 0)
+        self.pitch = 0
+        self.yaw = 0
+        self.roll = 0
 
     def update_velocity(self):
         # turn yaw to radians to use w trig functions
@@ -244,13 +250,64 @@ class Camera(Movable):
             x_component /= magnitude
             z_component /= magnitude
 
-        # actually set self velocity
+        # apply changes to self velocity
+        if self.position[1] <= vars.CAMERA_HEIGHT:
+            f = vars.GROUND_FRICITON
+        elif magnitude > 0:  # airborne and steering
+            f = vars.GROUND_FRICITON * vars.AIR_CTRL_RATIO
+        else:  # airborne, coasting
+            f = vars.AIR_FRICTION
+
+        desired_x_velocity = x_component * vars.MOVE_SPEED
+        desired_z_velocity = z_component * vars.MOVE_SPEED
+        vx, vy, vz = self.velocity
+
         self.velocity = (
-            x_component * vars.MOVE_SPEED,
-            self.velocity[1],
-            z_component * vars.MOVE_SPEED,
+            vx + (desired_x_velocity - vx) * f,
+            vy,
+            vz + (desired_z_velocity - vz) * f,
         )
 
+    def look_direction(self):  # TODO: figure out if this can be used to reduce repeated code anywhere else
+        yaw = math.radians(self.yaw)
+        pitch = math.radians(self.pitch)
+        return (
+            -math.sin(yaw) * math.cos(pitch),
+            -math.sin(pitch),
+            math.cos(yaw) * math.cos(pitch),
+        )
+
+    def apply_glide(self):
+
+        def magnitude(vector):
+            return math.hypot(*vector)
+
+        velocity = self.velocity
+        # magnitude of velocity
+        speed = magnitude(velocity)
+
+        # unit vector of look direction
+        if speed == 0:
+            return
+
+        # unit vectors of look direction and velocity
+        ldux, lduy, lduz = self.look_direction()
+        vx, vy, vz = velocity
+        cx, cy, cz = (vx / speed, vy / speed, vz / speed)
+
+        # blend current direction toward look direction
+        r = vars.GLIDER_ORTHO_RESISTANCE
+        bx = cx + (ldux - cx) * r
+        by = cy + (lduy - cy) * r
+        bz = cz + (lduz - cz) * r
+
+        blended_length = magnitude((bx, by, bz))
+        if blended_length == 0:
+            return
+
+        # keep the original speed in the new direction, then apply air drag
+        scale = speed / blended_length * (1 - vars.GLIDING_DRAG * speed)
+        self.velocity = (bx * scale, by * scale, bz * scale)
 
 class Floor:
     def __init__(self):
@@ -258,15 +315,32 @@ class Floor:
         self.density = vars.FLOOR_DENSITY
 
     def render(self, camera, screen):
-        color = (100, 100, 100)
-
-        # Lines parallel to the Z axis
+    # Segments parallel to the Z axis
         for x in range(-self.size, self.size + 1, self.density):
-            camera.draw_line(screen, color, (x, 0, -self.size), (x, 0, self.size))
+            for z in range(-self.size, self.size, self.density):
+                end_z = min(z + self.density, self.size)
+                self.draw_segment(camera, screen, (x, 0, z), (x, 0, end_z))
 
-        # Lines parallel to the X axis
+        # Segments parallel to the X axis
         for z in range(-self.size, self.size + 1, self.density):
-            camera.draw_line(screen, color, (-self.size, 0, z), (self.size, 0, z))
+            for x in range(-self.size, self.size, self.density):
+                end_x = min(x + self.density, self.size)
+                self.draw_segment(camera, screen, (x, 0, z), (end_x, 0, z))
+
+    def draw_segment(self, camera, screen, start, end):
+        midpoint = (
+            (start[0] + end[0]) / 2,
+            (start[1] + end[1]) / 2,
+            (start[2] + end[2]) / 2,
+        )
+        distance = math.dist(camera.position, midpoint)
+
+        # 1 next to the camera, 0 at FADE_DISTANCE or beyond
+        brightness = max(0, 1 - distance / vars.FADE_DISTANCE)
+
+        if brightness > 0:
+            shade = int(100 * brightness)
+            camera.draw_line(screen, (shade, shade, shade), start, end)
 
 
 def main():
@@ -283,8 +357,8 @@ def main():
     floor = Floor()
 
     # instatiate camera
-    focal_length = 1000  # this won't be constant
-    camera = Camera(vars.WIDTH, vars.HEIGHT, focal_length)
+    
+    camera = Camera(vars.WIDTH, vars.HEIGHT)
 
     # make a list of all shapes to render
     # shapes = []
@@ -296,7 +370,8 @@ def main():
     # the thing that compiles changes since last physics update?
     accumulator = 0.0
 
-    jump_requested =False
+    jump_requested = False
+    teleport_requested = False
 
     # Main game loop
     running = True
@@ -309,25 +384,35 @@ def main():
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
-                #jump for gravity test
+
+                # jump for gravity test
                 if event.type == pygame.KEYDOWN:
+                    # put things that should only happen one time when a key is pressed
+                    # i.e. not every tick while key is held e.g. jumping, shooting semi auto
                     if event.key == pygame.K_SPACE:
-                        jump_requested=True
+                        jump_requested = True
+                    if event.key == pygame.K_t:
+                        teleport_requested = True
+                    if (
+                        event.key == pygame.K_g
+                        and camera.position[1] > vars.CAMERA_HEIGHT
+                    ):
+                        camera.gliding = not camera.gliding
 
             # PHYSICS/DELTATIME LOOP
             while accumulator >= fixed_deltatime:
                 # Camera rotation
                 if keyinput[pygame.K_RIGHT]:
-                    camera.yaw -= vars.ROTATION_SPEED
+                    camera.yaw -= vars.CAMERA_YAW_SPEED
 
                 if keyinput[pygame.K_LEFT]:
-                    camera.yaw += vars.ROTATION_SPEED
+                    camera.yaw += vars.CAMERA_YAW_SPEED
 
                 if keyinput[pygame.K_UP]:
-                    camera.pitch -= vars.ROTATION_SPEED
+                    camera.pitch -= vars.CAMERA_PITCH_SPEED
 
                 if keyinput[pygame.K_DOWN]:
-                    camera.pitch += vars.ROTATION_SPEED
+                    camera.pitch += vars.CAMERA_PITCH_SPEED
 
                 # Camera translation
                 # velocity based walking x/z movement logic
@@ -337,19 +422,31 @@ def main():
                 camera.walking_d = keyinput[pygame.K_d]
 
                 if jump_requested:
-                    camera.velocity=(camera.velocity[0],0.2,camera.velocity[2])
+                    camera.velocity = (camera.velocity[0], 0.2, camera.velocity[2])
                     jump_requested = False
-               
-                camera.update_velocity()
+
+                if teleport_requested:
+                    px, _py, pz = camera.position
+                    camera.position = (px, 200, pz)
+                    camera.velocity = (0, 0, 0)
+                    teleport_requested = False
+
+                # update velocity either according to glide rules or non-glide rules
+                if camera.position[1] <= vars.CAMERA_HEIGHT:
+                    camera.gliding = False
+                if camera.gliding:
+                    camera.apply_glide()
+                else:
+                    camera.update_velocity()
+
                 camera.update_position()
 
                 if camera.position[1] > vars.CAMERA_HEIGHT:
                     camera.apply_gravity()
                 if camera.position[1] < vars.CAMERA_HEIGHT:
-                    camera.velocity = (camera.velocity[0],0,camera.velocity[2])
+                    camera.velocity = (camera.velocity[0], 0, camera.velocity[2])
                     position = camera.position
-                    camera.position =(position[0],vars.CAMERA_HEIGHT, position[2])
-                
+                    camera.position = (position[0], vars.CAMERA_HEIGHT, position[2])
 
                 # camera position reset
                 if keyinput[vars.RESET_KEY]:
@@ -366,7 +463,7 @@ def main():
 
             # define the text being displayed
             text_surface = FONT.render(
-                f"({round(camera.position[0])},{round(camera.position[1])},{round(camera.position[2])})",
+                f"{1}hello",
                 True,
                 (255, 255, 255),
             )
@@ -376,6 +473,26 @@ def main():
             # the block below is used to render polygons defined in main
             # for shape in shapes:
             #     camera.render(shape, screen)
+
+            # draw crosshair:
+
+            cx, cy = vars.WIDTH / 2, vars.HEIGHT / 2
+            half = vars.XHAIR_SIZE / 2
+
+            pygame.draw.line(
+                screen,
+                vars.XHAIR_COLOR,
+                (cx - half, cy),
+                (cx + half, cy),
+                vars.XHAIR_THICKNESS,
+            )
+            pygame.draw.line(
+                screen,
+                vars.XHAIR_COLOR,
+                (cx, cy - half),
+                (cx, cy + half),
+                vars.XHAIR_THICKNESS,
+            )
 
         pygame.display.update()
         accumulator += clock.tick(vars.FRAMES_PS)
